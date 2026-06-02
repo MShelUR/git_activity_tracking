@@ -50,6 +50,7 @@ def git_checkout(url):
 
 # run git checkout, then parse it into results folder
 def checkout(url):
+    #print(url)
     repo_name = url.split("https://github.com/")[1].replace("/","-").lower()
     result_path = "raw/results/"+repo_name+".json"
 
@@ -91,7 +92,6 @@ def checkout(url):
                                     }
                             except: # if that fails, malformed commit
                                 print("malformed line:\n\t"+line)
-                                exit()
                         current_line_commit["files_changed"] = []
                         continue
 
@@ -242,6 +242,8 @@ def data_to_df(data, resample="ME"):
     df = df.fillna(0)  # fill missing languages with 0
 
     # aggregate by week / month
+    # print(df)
+
     df = df.set_index('date')
     df = df.resample('ME').sum()
 
@@ -333,6 +335,7 @@ def create_edits_csv(repo):
     return repo_name+".csv"
 
 def get_repo_edits(repo, language_filter):
+    print(repo,language_filter)
     repo_name = repo.replace("/", "-").lower()
 
     found_csv = None
@@ -381,6 +384,9 @@ def get_repo_edits(repo, language_filter):
         output.append(",".join(filtered_row))
 
     return output
+
+from name_obfuscator import UsernameObfuscator
+obfuscator = UsernameObfuscator()
 
 def get_repo_commits(repo, language_filter=None, start_date=None, end_date=None, limit=50):
 
@@ -442,7 +448,7 @@ def get_repo_commits(repo, language_filter=None, start_date=None, end_date=None,
 
         if file_total > 0:
             results.append({
-                "author": commit.get("author"),
+                "author": obfuscator.obfuscate(commit.get("author")),
                 "message": commit.get("message"),
                 "files": list(file_counts.items()),
                 "commitid": commit.get("commit")
@@ -505,11 +511,10 @@ def get_commit_details(repo, commit_hash):
                 "deletions": dels
             })
 
-        author = commit.get("author")
+        author = obfuscator.obfuscate(commit.get("author"))
 
         return {
             "author": author,
-            "email": commit.get("email"),
             "message": commit.get("message"),
             "files": files
         }
@@ -525,9 +530,11 @@ def main(url):
 
 if __name__ == "__main__":
     #main("https://github.com/MShelUR/Zebrafish-Tracking")
-    #main("https://github.com/mozilla-firefox/firefox")
+    main("https://github.com/mozilla-firefox/firefox")
     #main("https://github.com/godotengine/godot")
+    #main("https://github.com/godotengine/doc-status")
+    get_repo_edits("godotengine/doc-status",[])
 
-    main('https://github.com/torvalds/linux')
+    #main('https://github.com/torvalds/linux')
 
     #get_favorites("MShelUR")

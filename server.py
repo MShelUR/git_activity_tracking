@@ -279,7 +279,7 @@ def run_server():
         result = get_commit_details(repo, commit_hash)
 
         user = result["author"]
-        email = result["email"]
+        email = "some_email@domain.com"
 
         profile_picture = get_profile_picture(user)
 

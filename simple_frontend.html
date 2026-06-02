@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>GitHub Analytics Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+    font-family:Arial,sans-serif;
+    background:#f5f5f5;
+    max-width:1400px;
+    margin:auto;
+    padding:20px;
+}
+
+.card{
+    background:white;
+    padding:15px;
+    margin-bottom:15px;
+    border-radius:8px;
+    box-shadow:0 2px 6px rgba(0,0,0,.1);
+}
+
+.repo,
+.commit{
+    cursor:pointer;
+    padding:6px;
+}
+
+.repo:hover,
+.commit:hover{
+    background:#eee;
+}
+
+.avatar{
+    width:80px;
+    border-radius:50%;
+}
+
+pre{
+    white-space:pre-wrap;
+    max-height:300px;
+    overflow:auto;
+    background:#eee;
+    padding:10px;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:350px 1fr;
+    gap:15px;
+}
+</style>
+
+</head>
+<body>
+
+<h1>GitHub Analytics Dashboard</h1>
+
+<div class="card">
+    <input id="username"
+           placeholder="GitHub username">
+
+    <button onclick="loadRepos()">
+        Repositories
+    </button>
+
+    <button onclick="loadFavorites()">
+        Favorites
+    </button>
+</div>
+
+<div class="grid">
+
+<div>
+
+<div class="card">
+    <h2>Repositories</h2>
+    <div id="repoList"></div>
+</div>
+
+<div class="card">
+    <h2>Commits</h2>
+    <div id="commitList"></div>
+</div>
+
+</div>
+
+<div>
+
+<div class="card">
+    <h2>Repository Details</h2>
+    <div id="repoDetails">
+        Select a repository
+    </div>
+</div>
+
+<div class="card">
+    <h2>Commit Details</h2>
+    <div id="commitDetails">
+        Select a commit
+    </div>
+</div>
+
+<div class="card">
+    <h2>Activity Chart</h2>
+    <canvas id="activityChart"></canvas>
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const API = "http://localhost:5000";
+
+let currentChart = null;
+
+async function loadRepos(){
+
+    const username =
+        document.getElementById("username").value;
+
+    const response =
+        await fetch(
+            `${API}/github_user?name=${username}`
+        );
+
+    const repos = await response.json();
+
+    const container =
+        document.getElementById("repoList");
+
+    container.innerHTML = "";
+
+    repos.forEach(repo => {
+
+        const fullRepo =
+            `${username}/${repo}`;
+
+        const div =
+            document.createElement("div");
+
+        div.className = "repo";
+
+        div.textContent = repo;
+
+        div.onclick =
+            () => loadRepo(fullRepo);
+
+        container.appendChild(div);
+    });
+}
+
+async function loadFavorites(){
+
+    const username =
+        document.getElementById("username").value;
+
+    const response =
+        await fetch(
+            `${API}/user_favorites?name=${username}`
+        );
+
+    const repos = await response.json();
+
+    const container =
+        document.getElementById("repoList");
+
+    container.innerHTML = "";
+
+    repos.forEach(repo => {
+
+        const div =
+            document.createElement("div");
+
+        div.className = "repo";
+
+        div.textContent = repo;
+
+        div.onclick =
+            () => loadRepo(repo);
+
+        container.appendChild(div);
+    });
+}
+
+async function loadRepo(repo){
+
+    const response =
+        await fetch(
+            `${API}/repo_details?repo=${encodeURIComponent(repo)}`
+        );
+
+    const details =
+        await response.json();
+
+    document.getElementById("repoDetails").innerHTML = `
+        <h3>${details.owner}/${details.name}</h3>
+
+        <p>
+            <b>Stars:</b>
+            ${details.stars}
+        </p>
+
+        <p>
+            <b>License:</b>
+            ${details.license || "None"}
+        </p>
+
+        <p>
+            <b>Total Commits:</b>
+            ${details.total_commits}
+        </p>
+
+        <p>
+            <b>Created:</b>
+            ${details.creation_date}
+        </p>
+
+        <h4>README</h4>
+
+        <pre>
+${details.readme || "No README"}
+        </pre>
+    `;
+
+    loadCommits(repo);
+    loadActivity(repo);
+}
+
+async function loadCommits(repo){
+
+    const response =
+        await fetch(
+            `${API}/commits?repo=${encodeURIComponent(repo)}`
+        );
+
+    const commits =
+        await response.json();
+
+    const container =
+        document.getElementById("commitList");
+
+    container.innerHTML = "";
+
+    commits.forEach(commit => {
+
+        const div =
+            document.createElement("div");
+
+        div.className = "commit";
+
+        div.innerHTML = `
+            <b>${commit.author}</b><br>
+            ${commit.message}
+        `;
+
+        div.onclick =
+            () => loadCommit(
+                repo,
+                commit.commitid
+            );
+
+        container.appendChild(div);
+    });
+}
+
+async function loadCommit(repo, hash){
+
+    const response =
+        await fetch(
+            `${API}/commit_details?repo=${encodeURIComponent(repo)}&commit=${hash}`
+        );
+
+    const commit =
+        await response.json();
+
+    let avatar = "";
+
+    if(commit.avatar_base64){
+
+        avatar =
+        `<img class="avatar"
+        src="data:image/png;base64,${commit.avatar_base64}">`;
+    }
+
+    let filesHtml = "";
+
+    commit.files.forEach(file => {
+
+        filesHtml += `
+            <tr>
+                <td>${file.name}</td>
+                <td>${file.additions}</td>
+                <td>${file.deletions}</td>
+            </tr>
+        `;
+    });
+
+    document.getElementById(
+        "commitDetails"
+    ).innerHTML = `
+
+        ${avatar}
+
+        <p>
+            <b>Author:</b>
+            ${commit.author}
+        </p>
+
+        <p>
+            <b>Message:</b>
+            ${commit.message}
+        </p>
+
+        <table border="1" cellpadding="5">
+
+            <tr>
+                <th>File</th>
+                <th>Additions</th>
+                <th>Deletions</th>
+            </tr>
+
+            ${filesHtml}
+
+        </table>
+    `;
+}
+
+async function loadActivity(repo){
+
+    const response =
+        await fetch(
+            `${API}/edits_csv?repo=${encodeURIComponent(repo)}`
+        );
+
+    const csv =
+        await response.json();
+
+    if(!csv.length)
+        return;
+
+    const rows =
+        csv.map(r => r.split(","));
+
+    const headers = rows[0];
+
+    const labels =
+        rows.slice(1).map(r => r[0]);
+
+    const datasets = [];
+
+    for(let i=1;i<headers.length;i++){
+
+        datasets.push({
+
+            label: headers[i],
+
+            data:
+                rows.slice(1)
+                    .map(r => Number(r[i] || 0)),
+
+            fill:false
+        });
+    }
+
+    if(currentChart)
+        currentChart.destroy();
+
+    currentChart = new Chart(
+        document.getElementById("activityChart"),
+        {
+            type:"line",
+
+            data:{
+                labels,
+                datasets
+            },
+
+            options:{
+                responsive:true
+            }
+        }
+    );
+}
+
+</script>
+
+</body>
+</html>

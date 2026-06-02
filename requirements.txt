@@ -1,0 +1,6 @@
+bcrypt
+flask
+flask_cors
+matplotlib
+pandas
+requests
