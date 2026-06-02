@@ -1,0 +1,10 @@
+__pycache__
+
+processed/csv/*
+processed/recent_commits/*
+
+raw/git_logs/*
+raw/git_scrape/*
+raw/results/*
+
+*.db
